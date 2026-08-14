@@ -6,13 +6,11 @@ Uses only scikit-learn + standard library; no external LLM calls required.
 """
 
 import re
-import math
 import logging
 from dataclasses import dataclass, field
 from typing import Dict, List, Tuple
 
 import numpy as np
-from sklearn.preprocessing import MinMaxScaler
 
 logger = logging.getLogger(__name__)
 

@@ -1,277 +1,170 @@
 <div align="center">
 
-<img src="assets/humanify-banner.png" alt="HumanifyAI" width="600"/>
+<img src="assets/humanify-banner.png" alt="HumanifyAI" width="600" />
 
 # HumanifyAI
 
-**Transform AI-generated text into natural, human-sounding writing, with real-time linguistic scoring.**
+A self-hosted linguistic style analyzer and transparent rule-based rewriting workspace.
 
-[![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![scikit-learn](https://img.shields.io/badge/scikit--learn-1.6-F7931E?style=for-the-badge&logo=scikitlearn&logoColor=white)](https://scikit-learn.org/)
-[![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
-
-[**API Docs**](#api-reference) · [**Quick Start**](#quick-start) · [**Report Bug**](https://github.com/your-username/humanifyai/issues)
+[Quick start](#quick-start) · [API](#api) · [How scoring works](#how-scoring-works) · [Limitations](#limitations)
 
 </div>
 
----
+## Overview
 
-## What is HumanifyAI?
+HumanifyAI helps writers inspect stiff or overly formal English prose, apply selected editing rules, and compare the result with the original. It combines a FastAPI service with a responsive browser workspace and does not require an external LLM API.
 
-HumanifyAI is a self-hosted API and web dashboard that analyzes text for how closely it resembles natural human writing, then applies targeted transformations to improve that score.
+The project deliberately separates two concerns:
 
-Under the hood it extracts ~15 statistical linguistic features — sentence length variance, contraction rate, lexical diversity, passive voice density, and more — and maps them to a weighted 0–100 Human-Likeness score. The transformation engine then applies rule-based rewrites across four passes: passive voice rewriting, formal phrase simplification, contraction expansion, and sentence-opener variation. Results are shown as a before/after comparison with improvement delta.
+- **Analysis** extracts 15 linguistic measurements and scores 12 of them against documented writing-style ranges.
+- **Transformation** applies opt-in rules for contractions, formal phrasing, sentence variety, and selected passive constructions.
 
-No data is stored. Text is processed in memory and discarded after the response.
+> The Human-Likeness score is a hand-tuned writing heuristic. It is not a trained AI detector, cannot prove authorship, and should not be used for academic-integrity or employment decisions.
 
----
+## Product highlights
 
-## Features
+- Before/after comparison with score delta, word count, sentence count, and actionable suggestions.
+- Twelve scored signals including sentence-length variance, lexical diversity, contraction rate, passive-voice rate, and first-person usage.
+- Four independent rewrite controls so users can review the effect of each transformation pass.
+- Deterministic API output: identical text and options produce identical rewrites.
+- Input validation from 10 to 10,000 characters.
+- In-memory processing with `Cache-Control: no-store` on API responses.
+- Per-client sliding-window rate limiting and explicit CORS origins.
+- Security headers, restrictive script CSP, and DOM rendering through `textContent`/form values.
+- Keyboard-accessible controls, live error states, mobile layout, and reduced-motion support.
+- OpenAPI documentation at `/api/docs`.
 
-- Real-time Human-Likeness scoring (0–100) with a letter grade
-- 15 linguistic feature breakdown with visual bars in the dashboard
-- Configurable transformation pipeline (toggleable per feature)
-- Before/after score comparison with improvement delta
-- Actionable suggestions for manual edits
-- Rate limiting, security headers, input validation — all on by default
-- Full REST API with OpenAPI docs at `/api/docs`
+## How scoring works
 
----
+The analyzer calculates raw measurements such as average sentence length, sentence-length variance, punctuation density, lexical diversity, contraction rate, question rate, hedging, first-person language, conjunction-led sentences, passive voice, syllable density, and uncommon-word rate.
 
-## Transformation Engine
+Each scored signal has a target interval and weight. Values inside the interval receive the full component score; values outside it decay based on their distance from the interval. The final 0–100 result is the weighted average of those component scores.
 
-The transformer runs four passes in order:
+This design makes the output inspectable and fast, but it also means the score reflects the project’s editorial assumptions—not a universal definition of human writing.
 
-**1. Passive Voice Rewrite** — Converts impersonal AI constructions into direct active voice. Example: "It has been shown that" → "Research shows that", "It is recommended that" → "We recommend that".
+## Rewrite pipeline
 
-**2. Formal Simplification** — Replaces 80+ formal phrases, verbose constructions, and AI-typical words with casual equivalents. Covers transition words (Furthermore → On top of that), filler openings (It is important to note that → Worth noting:), verbose constructions (in order to → to, due to the fact that → because), formal verbs (utilize → use, leverage → use, prioritize → focus on), and redundant qualifiers (basically, essentially → removed).
+Transformations run in a fixed order:
 
-**3. Contractions** — Expands 60+ patterns across all subjects and tenses. Handles capitalization variants, all negations, and subject-verb combinations (he is/she is/they are/we will, etc.).
+1. **Direct voice** replaces a curated set of impersonal constructions with clearer alternatives.
+2. **Formal simplification** shortens verbose phrases and substitutes plainer wording.
+3. **Contractions** converts common expanded forms into conversational contractions.
+4. **Sentence variety** changes selected repetitive openings in longer passages.
 
-**4. Sentence Variety** — Injects casual openers into monotonous mid-paragraph sentences to break up uniform AI structure.
+Every pass is optional. HumanifyAI returns both versions so the user remains the final editor.
 
----
-
-## Quick Start
-
-### Prerequisites
-
-- Python 3.11+
-- pip
-
-### Installation
+## Quick start
 
 ```bash
-git clone https://github.com/your-username/humanifyai.git
+git clone https://github.com/evan-william/humanifyai.git
 cd humanifyai
 
 python -m venv .venv
-
 # Windows
 .venv\Scripts\activate
-
-# macOS / Linux
+# macOS/Linux
 source .venv/bin/activate
 
 pip install -r requirements.txt
-
-cp .env.example .env
-# Edit .env — at minimum set a real SECRET_KEY
+uvicorn main:app --reload
 ```
 
-### Run
+Open:
 
-```bash
-uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+- Dashboard: `http://localhost:8000`
+- OpenAPI UI: `http://localhost:8000/api/docs`
+- Health check: `http://localhost:8000/api/health`
+
+For production, copy `.env.example` to `.env`, replace the default secret, and configure explicit allowed origins.
+
+## API
+
+### Analyze text
+
+```http
+POST /api/v1/analyze
+Content-Type: application/json
 ```
 
-Open `http://localhost:8000` for the web dashboard, or `http://localhost:8000/api/docs` for the interactive API explorer.
-
-> **Note:** Always run via `uvicorn`, not `python main.py` directly. uvicorn sets up the correct Python path and ASGI server for the app to work.
-
----
-
-## API Reference
-
-All endpoints are under `/api/v1/`. Input validation and rate limiting (60 req/min per IP) apply to all routes.
-
-### `POST /api/v1/analyze`
-
-Score a text sample without modifying it.
-
-**Request**
 ```json
 {
-  "text": "Your text here..."
+  "text": "Honestly, I think the team should start small and adjust as it learns."
 }
 ```
 
-**Response**
-```json
-{
-  "score": 72.4,
-  "grade": "B",
-  "word_count": 85,
-  "sentence_count": 6,
-  "features": {
-    "avg_sentence_length": 88.3,
-    "contraction_rate": 76.0,
-    "lexical_diversity": 91.2
-  },
-  "suggestions": [
-    "Add contractions (it's, don't, you'll) for a more conversational tone."
-  ]
-}
+The response contains the composite score, grade, counts, component scores, and editing suggestions.
+
+### Rewrite text
+
+```http
+POST /api/v1/transform
+Content-Type: application/json
 ```
 
----
-
-### `POST /api/v1/transform`
-
-Humanize text and return before/after scores.
-
-**Request**
 ```json
 {
-  "text": "In conclusion, the utilization of advanced methodologies...",
+  "text": "It can be seen that the utilization of this method is important.",
   "options": {
     "use_contractions": true,
     "simplify_formal": true,
-    "vary_sentences": true
+    "vary_sentences": true,
+    "rewrite_passive": true
   }
 }
 ```
 
-**Response**
-```json
-{
-  "original_text": "...",
-  "transformed_text": "To wrap up, using better methods...",
-  "before_score": { "score": 38.1, "grade": "F" },
-  "after_score":  { "score": 61.4, "grade": "C" },
-  "improvement": 23.3
-}
-```
+The response preserves the original text and returns the transformed text, before/after analyses, and score delta.
 
----
+## Architecture
 
-### `GET /api/health`
-
-Returns `{"status": "ok", "version": "1.0.0"}`. Used by load balancers.
-
----
-
-## Project Structure
-
-```
-humanifyai/
-├── main.py                        # App entry point, middleware, router wiring
-├── core/
-│   ├── config.py                  # Settings from environment variables
-│   ├── logging_config.py          # Centralized logging setup
-│   ├── analyzer.py                # Linguistic feature extractor + scorer
-│   └── transformer.py             # Text humanization pipeline (4 passes)
+```text
+.
+├── main.py                       # FastAPI app and middleware wiring
 ├── api/
-│   ├── middleware/
-│   │   ├── rate_limit.py          # Sliding-window rate limiter
-│   │   └── security.py            # Security header injection
-│   ├── models/
-│   │   └── schemas.py             # Pydantic request/response models
-│   └── routers/
-│       ├── analyze.py             # POST /api/v1/analyze
-│       ├── transform.py           # POST /api/v1/transform
-│       ├── health.py              # GET  /api/health
-│       └── dashboard.py           # GET  / (web UI)
+│   ├── middleware/               # Rate limiting and response headers
+│   ├── models/schemas.py         # Validated request/response contracts
+│   └── routers/                  # Analyze, transform, health, dashboard
+├── core/
+│   ├── analyzer.py               # Feature extraction and heuristic scoring
+│   ├── transformer.py            # Four-pass rule engine
+│   └── config.py                 # Environment-backed settings
 ├── dashboard/
-│   ├── templates/index.html       # Jinja2 dashboard template
-│   └── static/
-│       ├── css/main.css
-│       └── js/app.js
-├── tests/
-│   ├── unit/
-│   │   ├── test_analyzer.py
-│   │   └── test_transformer.py
-│   └── integration/
-│       └── test_api.py
-├── scripts/
-│   ├── dev.sh                     # Development server launcher
-│   └── run_tests.sh               # Test runner
-├── pyrightconfig.json             # Pylance / Pyright config
-├── .vscode/settings.json          # VS Code workspace settings
-├── .env.example
-├── .gitignore
-├── LICENSE
-├── pytest.ini
-└── requirements.txt
+│   ├── templates/index.html      # Accessible server-rendered shell
+│   └── static/                   # Product CSS and dependency-free JS
+└── tests/
+    ├── unit/                     # Analyzer and transformer behavior
+    └── integration/              # API, dashboard, headers, and CSP
 ```
-
----
-
-## Running Tests
-
-```bash
-# All tests
-./scripts/run_tests.sh
-
-# Unit tests only
-./scripts/run_tests.sh unit
-
-# Integration tests only
-./scripts/run_tests.sh integration
-
-# With coverage report
-./scripts/run_tests.sh --cov
-```
-
-Or run pytest directly:
-
-```bash
-pytest -v
-pytest tests/unit -v
-pytest tests/integration -v --tb=long
-```
-
----
 
 ## Configuration
 
-All settings live in `.env` (copy from `.env.example`). No config is hardcoded.
+| Variable | Default | Purpose |
+|---|---:|---|
+| `ENVIRONMENT` | `development` | Runtime mode |
+| `MAX_TEXT_LENGTH` | `10000` | Maximum request characters |
+| `RATE_LIMIT_REQUESTS` | `60` | Requests allowed per client/window |
+| `RATE_LIMIT_WINDOW` | `60` | Window length in seconds |
+| `ALLOWED_ORIGINS` | localhost only | Explicit CORS origins |
+| `LOG_LEVEL` | `INFO` | Application logging level |
 
-| Variable | Default | Description |
-|---|---|---|
-| `SECRET_KEY` | — | **Required.** Long random string for request signing. |
-| `ENVIRONMENT` | `development` | Set to `production` for stricter behavior. |
-| `MAX_TEXT_LENGTH` | `10000` | Maximum characters per request. |
-| `RATE_LIMIT_REQUESTS` | `60` | Requests per window per IP. |
-| `RATE_LIMIT_WINDOW` | `60` | Window size in seconds. |
-| `LOG_LEVEL` | `INFO` | Python logging level. |
-| `ALLOWED_ORIGINS` | `["http://localhost:8000"]` | CORS allowed origins. |
+The in-memory limiter is suitable for a single-process deployment. Use a shared store such as Redis when running multiple workers or replicas.
 
----
+## Verification
 
-## Security
+```bash
+pytest -q
+```
 
-- Input is validated and length-bounded before reaching any business logic.
-- User text is never logged or persisted.
-- All API responses include `Cache-Control: no-store`.
-- Security headers (CSP, X-Frame-Options, HSTS-ready) are injected on every response.
-- Rate limiting is applied per IP with a sliding window.
-- CORS is set to explicit allowed origins — wildcard `*` is not used.
+Current local verification: **54 tests passing**, covering the analyzer, transform rules, option behavior, deterministic output, validation, API contracts, security headers, CSP, and dashboard rendering.
 
----
+## Limitations
 
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/my-feature`)
-3. Write tests for your change
-4. Commit (`git commit -m 'Add my feature'`)
-5. Push and open a Pull Request
-
-Please run `./scripts/run_tests.sh` before submitting.
-
----
+- English-only rules and target ranges.
+- Regex-based sentence and passive-voice detection can miss complex grammar.
+- Phrase substitutions cannot fully preserve intent in every domain.
+- A higher heuristic score does not guarantee better writing.
+- The service does not detect plagiarism, factual errors, or whether text was generated by AI.
+- The default rate limiter is process-local.
 
 ## License
 

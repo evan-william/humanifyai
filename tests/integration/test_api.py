@@ -124,6 +124,28 @@ class TestTransform:
         data = client.post("/api/v1/transform", json={"text": AI_TEXT}).json()
         assert isinstance(data["improvement"], float)
 
+    def test_transform_is_reproducible(self, client):
+        payload = {"text": AI_TEXT}
+        first = client.post("/api/v1/transform", json=payload).json()
+        second = client.post("/api/v1/transform", json=payload).json()
+        assert first["transformed_text"] == second["transformed_text"]
+
+    def test_passive_rewrite_can_be_disabled(self, client):
+        text = (
+            "It can be seen that this approach works in practice. "
+            "The team has enough evidence to continue with the current plan."
+        )
+        data = client.post("/api/v1/transform", json={
+            "text": text,
+            "options": {
+                "use_contractions": False,
+                "simplify_formal": False,
+                "vary_sentences": False,
+                "rewrite_passive": False,
+            },
+        }).json()
+        assert data["transformed_text"] == text
+
     def test_missing_text_rejected(self, client):
         res = client.post("/api/v1/transform", json={"options": {}})
         assert res.status_code == 422
@@ -144,3 +166,8 @@ class TestDashboard:
         # Ensure the server-rendered template doesn't echo user input
         res = client.get("/")
         assert "<script>alert" not in res.text
+
+    def test_csp_disallows_inline_scripts(self, client):
+        csp = client.get("/").headers["content-security-policy"]
+        script_policy = next(part for part in csp.split(";") if "script-src" in part)
+        assert "'unsafe-inline'" not in script_policy

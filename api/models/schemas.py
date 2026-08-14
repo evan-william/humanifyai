@@ -27,6 +27,7 @@ class TransformOptions(BaseModel):
     use_contractions: bool = True
     simplify_formal: bool = True
     vary_sentences: bool = True
+    rewrite_passive: bool = True
 
 
 class TransformRequest(TextRequest):

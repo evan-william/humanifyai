@@ -2,12 +2,12 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
-  --bg:          #0d0d0f;
-  --surface:     #18181c;
-  --surface-2:   #212126;
-  --border:      #2a2a32;
-  --accent:      #7c6ef5;
-  --accent-dim:  #5b4fd4;
+  --bg:          #090b10;
+  --surface:     #11151d;
+  --surface-2:   #171c26;
+  --border:      #293140;
+  --accent:      #7c8cff;
+  --accent-dim:  #6677ee;
   --success:     #34d399;
   --warning:     #fbbf24;
   --danger:      #f87171;
@@ -19,6 +19,7 @@
 }
 
 html { font-size: 16px; scroll-behavior: smooth; }
+[hidden] { display: none !important; }
 
 body {
   background: var(--bg);
@@ -97,7 +98,17 @@ body {
 /* ── Main ─────────────────────────────────────────────────────────────── */
 .main { flex: 1; padding: 3rem 1.5rem; }
 
-.hero { text-align: center; margin-bottom: 2.5rem; }
+.hero { text-align: left; margin: 0 0 2.5rem; max-width: 760px; }
+
+.eyebrow {
+  display: inline-block;
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  margin-bottom: 0.75rem;
+  text-transform: uppercase;
+}
 
 .hero h1 {
   font-size: clamp(1.8rem, 4vw, 2.8rem);
@@ -110,8 +121,13 @@ body {
 .hero-sub {
   color: var(--text-muted);
   font-size: 1.05rem;
-  max-width: 560px;
-  margin: 0 auto;
+  max-width: 680px;
+}
+
+.method-note {
+  color: #a9afc0;
+  font-size: 0.83rem;
+  margin-top: 0.85rem;
 }
 
 /* ── Panels ───────────────────────────────────────────────────────────── */
@@ -142,12 +158,19 @@ body {
   justify-content: space-between;
 }
 
-.panel-header h2 {
+.panel-header h2,
+.panel-header label {
   font-size: 0.95rem;
   font-weight: 600;
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.06em;
+}
+
+.field-help {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  margin-top: -0.4rem;
 }
 
 .char-count {
@@ -232,6 +255,15 @@ body {
 .btn:active { transform: scale(0.98); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
+.btn:focus-visible,
+.btn-copy:focus-visible,
+.nav a:focus-visible,
+.toggle input:focus-visible,
+.error-banner button:focus-visible {
+  outline: 2px solid #b8c0ff;
+  outline-offset: 3px;
+}
+
 .btn-primary {
   background: var(--accent);
   color: #fff;
@@ -242,6 +274,17 @@ body {
   background: var(--surface-2);
   color: var(--text);
   border: 1px solid var(--border);
+}
+
+.btn-quiet {
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid transparent;
+}
+
+.btn-quiet:hover {
+  color: var(--text);
+  border-color: var(--border);
 }
 
 .btn-copy {
@@ -457,3 +500,21 @@ body {
 }
 
 @keyframes spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 720px) {
+  .main { padding-top: 2rem; }
+  .header { position: static; }
+  .nav { gap: 1rem; }
+  .btn-row { flex-wrap: wrap; }
+  .btn-primary { min-width: 100%; order: -1; }
+  .text-area, .output-placeholder { min-height: 220px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
