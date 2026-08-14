@@ -3,6 +3,7 @@
 before/after scores so the caller can see what changed.
 """
 
+import hashlib
 import logging
 from fastapi import APIRouter, Request, HTTPException
 
@@ -38,6 +39,8 @@ async def transform_text(request: Request, body: TransformRequest) -> TransformR
         use_contractions=opts.use_contractions,
         simplify_formal=opts.simplify_formal,
         vary_sentences=opts.vary_sentences,
+        rewrite_passive=opts.rewrite_passive,
+        seed=int.from_bytes(hashlib.sha256(body.text.encode("utf-8")).digest()[:8], "big"),
     )
 
     try:

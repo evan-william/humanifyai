@@ -19,6 +19,7 @@ const charCount    = $("charCount");
 const analyzeBtn   = $("analyzeBtn");
 const transformBtn = $("transformBtn");
 const copyBtn      = $("copyBtn");
+const sampleBtn    = $("sampleBtn");
 const errorBanner  = $("errorBanner");
 const errorMsg     = $("errorMsg");
 const scoreSection = $("scoreSection");
@@ -32,13 +33,21 @@ inputText.addEventListener("input", () => {
   charCount.style.color = len > 9000 ? "#f87171" : "";
 });
 
+sampleBtn.addEventListener("click", () => {
+  inputText.value = "In conclusion, it is important to note that the implementation of this strategy will facilitate better outcomes. Furthermore, the team does not need to utilize every available tool in order to make progress.";
+  inputText.dispatchEvent(new Event("input"));
+  inputText.focus();
+});
+
 // ── Copy button ───────────────────────────────────────────────────────────
 copyBtn.addEventListener("click", () => {
   navigator.clipboard.writeText(outputText.value).then(() => {
     copyBtn.textContent = "Copied!";
     setTimeout(() => { copyBtn.textContent = "Copy"; }, 2000);
-  });
+  }).catch(() => showError("Copy failed. Select the output text and copy it manually."));
 });
+
+$("closeErrorBtn").addEventListener("click", clearError);
 
 // ── Buttons ───────────────────────────────────────────────────────────────
 analyzeBtn.addEventListener("click", () => runAnalyze());
@@ -50,6 +59,7 @@ function getOptions() {
     use_contractions: $("optContractions").checked,
     simplify_formal:  $("optFormal").checked,
     vary_sentences:   $("optVariety").checked,
+    rewrite_passive:  $("optPassive").checked,
   };
 }
 
@@ -60,11 +70,11 @@ function setLoading(btn, state) {
 
 function showError(msg) {
   errorMsg.textContent = msg;
-  errorBanner.style.display = "flex";
+  errorBanner.hidden = false;
 }
 
 function clearError() {
-  errorBanner.style.display = "none";
+  errorBanner.hidden = true;
 }
 
 async function apiPost(endpoint, body) {
@@ -73,9 +83,12 @@ async function apiPost(endpoint, body) {
     headers: { "Content-Type": "application/json" },
     body:    JSON.stringify(body),
   });
-  const data = await res.json();
+  const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.detail || `Server error ${res.status}`);
+    const detail = Array.isArray(data.detail)
+      ? data.detail.map((item) => item.msg || "Invalid input").join("; ")
+      : data.detail;
+    throw new Error(detail || `Server error ${res.status}`);
   }
   return data;
 }
@@ -91,9 +104,9 @@ async function runAnalyze() {
   try {
     const result = await apiPost("/api/v1/analyze", { text });
     renderScoreCard("beforeScore", "beforeGrade", "beforeMeta", result);
-    $("afterCard").style.display = "none";
+    $("afterCard").hidden = true;
     $("improvement").textContent = "";
-    scoreSection.style.display = "flex";
+    scoreSection.hidden = false;
     renderSuggestions(result.suggestions);
     renderFeatures(result.features);
   } catch (err) {
@@ -118,10 +131,10 @@ async function runTransform() {
     });
 
     // Show output
-    placeholder.style.display = "none";
-    outputText.style.display  = "block";
+    placeholder.hidden = true;
+    outputText.hidden  = false;
     outputText.value          = result.transformed_text;
-    copyBtn.style.display     = "block";
+    copyBtn.hidden            = false;
 
     // Scores
     renderScoreCard("beforeScore", "beforeGrade", "beforeMeta", result.before_score);
@@ -132,8 +145,8 @@ async function runTransform() {
     impEl.textContent = (imp >= 0 ? "+" : "") + imp.toFixed(1) + " pts";
     impEl.className   = "improvement " + (imp >= 0 ? "positive" : "negative");
 
-    $("afterCard").style.display = "block";
-    scoreSection.style.display   = "flex";
+    $("afterCard").hidden = false;
+    scoreSection.hidden   = false;
 
     renderSuggestions(result.after_score.suggestions);
     renderFeatures(result.after_score.features);
@@ -172,7 +185,7 @@ function renderSuggestions(suggestions) {
   list.innerHTML = "";    // safe — no user data inserted here
 
   if (!suggestions || suggestions.length === 0) {
-    suggestionsSection.style.display = "none";
+    suggestionsSection.hidden = true;
     return;
   }
 
@@ -182,7 +195,7 @@ function renderSuggestions(suggestions) {
     list.appendChild(li);
   });
 
-  suggestionsSection.style.display = "block";
+  suggestionsSection.hidden = false;
 }
 
 function renderFeatures(features) {
@@ -190,7 +203,7 @@ function renderFeatures(features) {
   grid.innerHTML = "";    // safe — keys/values are numbers from our own API
 
   if (!features || Object.keys(features).length === 0) {
-    featuresSection.style.display = "none";
+    featuresSection.hidden = true;
     return;
   }
 
@@ -219,7 +232,7 @@ function renderFeatures(features) {
     grid.appendChild(item);
   });
 
-  featuresSection.style.display = "block";
+  featuresSection.hidden = false;
 }
 
 function barColor(value) {

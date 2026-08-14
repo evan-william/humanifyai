@@ -54,10 +54,6 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
     @staticmethod
     def _get_ip(request: Request) -> str:
-        # Respect X-Forwarded-For only if you trust your proxy layer.
-        # By default we use the direct client IP to prevent spoofing.
-        forwarded = request.headers.get("X-Forwarded-For")
-        if forwarded:
-            # Take the leftmost (original client) IP
-            return forwarded.split(",")[0].strip()
+        # Forwarded headers are client-controlled unless a trusted proxy
+        # normalizes them. Use the direct peer address by default.
         return request.client.host if request.client else "unknown"
