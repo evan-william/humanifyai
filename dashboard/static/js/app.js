@@ -25,13 +25,20 @@ const errorMsg     = $("errorMsg");
 const scoreSection = $("scoreSection");
 const suggestionsSection = $("suggestionsSection");
 const featuresSection    = $("featuresSection");
+const requestStatus = $("requestStatus");
+let draftRevision = 0;
 
 // ── Char counter ──────────────────────────────────────────────────────────
 inputText.addEventListener("input", () => {
   const len = inputText.value.length;
   charCount.textContent = `${len.toLocaleString()} / 10,000`;
   charCount.style.color = len > 9000 ? "#f87171" : "";
+  invalidateDraft();
 });
+
+for (const id of ["optContractions", "optFormal", "optVariety", "optPassive"]) {
+  $(id).addEventListener("change", invalidateDraft);
+}
 
 sampleBtn.addEventListener("click", () => {
   inputText.value = "In conclusion, it is important to note that the implementation of this strategy will facilitate better outcomes. Furthermore, the team does not need to utilize every available tool in order to make progress.";
@@ -63,9 +70,30 @@ function getOptions() {
   };
 }
 
-function setLoading(btn, state) {
-  btn.disabled = state;
-  state ? btn.classList.add("loading") : btn.classList.remove("loading");
+function setLoading(activeButton = null) {
+  for (const button of [analyzeBtn, transformBtn]) {
+    button.disabled = activeButton !== null;
+    button.classList.toggle("loading", button === activeButton);
+  }
+  requestStatus.textContent = activeButton === analyzeBtn ? "Analyzing draft…"
+    : activeButton === transformBtn ? "Rewriting draft…" : "";
+}
+
+function clearResults() {
+  placeholder.hidden = false;
+  outputText.hidden = true;
+  outputText.value = "";
+  copyBtn.hidden = true;
+  scoreSection.hidden = true;
+  suggestionsSection.hidden = true;
+  featuresSection.hidden = true;
+}
+
+function invalidateDraft() {
+  draftRevision += 1;
+  clearError();
+  clearResults();
+  setLoading();
 }
 
 function showError(msg) {
@@ -99,10 +127,13 @@ async function runAnalyze() {
   if (!text) { showError("Please enter some text first."); return; }
 
   clearError();
-  setLoading(analyzeBtn, true);
+  clearResults();
+  const revision = ++draftRevision;
+  setLoading(analyzeBtn);
 
   try {
     const result = await apiPost("/api/v1/analyze", { text });
+    if (revision !== draftRevision) return;
     renderScoreCard("beforeScore", "beforeGrade", "beforeMeta", result);
     $("afterCard").hidden = true;
     $("improvement").textContent = "";
@@ -110,9 +141,9 @@ async function runAnalyze() {
     renderSuggestions(result.suggestions);
     renderFeatures(result.features);
   } catch (err) {
-    showError(err.message);
+    if (revision === draftRevision) showError(err.message);
   } finally {
-    setLoading(analyzeBtn, false);
+    if (revision === draftRevision) setLoading();
   }
 }
 
@@ -122,13 +153,16 @@ async function runTransform() {
   if (!text) { showError("Please enter some text first."); return; }
 
   clearError();
-  setLoading(transformBtn, true);
+  clearResults();
+  const revision = ++draftRevision;
+  setLoading(transformBtn);
 
   try {
     const result = await apiPost("/api/v1/transform", {
       text,
       options: getOptions(),
     });
+    if (revision !== draftRevision) return;
 
     // Show output
     placeholder.hidden = true;
@@ -151,9 +185,9 @@ async function runTransform() {
     renderSuggestions(result.after_score.suggestions);
     renderFeatures(result.after_score.features);
   } catch (err) {
-    showError(err.message);
+    if (revision === draftRevision) showError(err.message);
   } finally {
-    setLoading(transformBtn, false);
+    if (revision === draftRevision) setLoading();
   }
 }
 

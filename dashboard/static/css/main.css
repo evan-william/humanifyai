@@ -12,7 +12,7 @@
   --warning:     #fbbf24;
   --danger:      #f87171;
   --text:        #e8e8ed;
-  --text-muted:  #7a7a90;
+  --text-muted:  #a4adbf;
   --radius:      10px;
   --mono:        "JetBrains Mono", monospace;
   --sans:        "Inter", system-ui, sans-serif;
@@ -100,16 +100,6 @@ body {
 
 .hero { text-align: left; margin: 0 0 2.5rem; max-width: 760px; }
 
-.eyebrow {
-  display: inline-block;
-  color: var(--accent);
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  margin-bottom: 0.75rem;
-  text-transform: uppercase;
-}
-
 .hero h1 {
   font-size: clamp(1.8rem, 4vw, 2.8rem);
   font-weight: 700;
@@ -125,10 +115,12 @@ body {
 }
 
 .method-note {
-  color: #a9afc0;
+  color: var(--text-muted);
   font-size: 0.83rem;
-  margin-top: 0.85rem;
+  margin: 0 0 0.75rem;
 }
+
+#requestStatus:empty { display: none; }
 
 /* ── Panels ───────────────────────────────────────────────────────────── */
 .panel-grid {
